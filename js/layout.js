@@ -1,0 +1,92 @@
+// En-tête, menu, pied de page, neige et bouton « Staff » communs à toutes les pages.
+import { SITE } from './config.js';
+import { onSession, login, logout } from './firebase.js';
+import { esc, toast } from './util.js';
+
+const PAGES = [
+  ['index.html', 'accueil', 'Accueil'],
+  ['jeux.html', 'jeux', 'Jeux'],
+  ['evenements.html', 'evenements', 'Événements'],
+  ['bingo-book.html', 'bingo', 'Bingo Book'],
+  ['equipe.html', 'equipe', 'Équipe'],
+  ['reglement.html', 'reglement', 'Règlement'],
+];
+
+const current = document.body.dataset.page;
+
+const header = document.createElement('header');
+header.className = 'site-header';
+header.innerHTML = `
+  <a class="brand" href="index.html">
+    <img src="assets/skyfall-logo.jpg" alt="" width="36" height="36"/>
+    <span>${esc(SITE.name)}</span>
+  </a>
+  <button class="burger" aria-label="Menu" aria-expanded="false">☰</button>
+  <nav class="site-nav">
+    ${PAGES.map(([href, key, label]) => `<a href="${href}"${key === current ? ' class="on" aria-current="page"' : ''}>${label}</a>`).join('')}
+    <a class="nav-discord" href="${esc(SITE.discordUrl)}" target="_blank" rel="noopener">Rejoindre le Discord</a>
+    <button class="staff-btn" id="staffBtn">Staff</button>
+  </nav>`;
+document.body.prepend(header);
+
+const burger = header.querySelector('.burger');
+burger.addEventListener('click', () => {
+  const open = header.classList.toggle('open');
+  burger.setAttribute('aria-expanded', open);
+});
+
+const footer = document.createElement('footer');
+footer.className = 'site-footer';
+footer.innerHTML = `<span>© ${new Date().getFullYear()} ${esc(SITE.name)} · Serveur communautaire</span>
+  <a href="${esc(SITE.discordUrl)}" target="_blank" rel="noopener">Discord</a>`;
+document.body.append(footer);
+
+// Neige qui tombe (« Skyfall »)
+const snow = document.createElement('div');
+snow.className = 'snow';
+snow.setAttribute('aria-hidden', 'true');
+for (let i = 0; i < 40; i++) {
+  const f = document.createElement('i');
+  const size = 1 + Math.random() * 2.5;
+  f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;animation-duration:${9 + Math.random() * 14}s;animation-delay:-${Math.random() * 20}s;opacity:${0.25 + Math.random() * 0.5}`;
+  snow.appendChild(f);
+}
+document.body.prepend(snow);
+
+// Bouton Staff : connexion Google, puis vérification côté Firestore
+const btn = document.getElementById('staffBtn');
+let sess = { user: null, admin: false };
+onSession((s) => {
+  sess = s;
+  document.body.classList.toggle('is-admin', s.admin);
+  if (!s.user) { btn.textContent = 'Staff'; btn.title = 'Connexion staff'; }
+  else if (s.admin) { btn.textContent = '● Staff connecté'; btn.title = 'Se déconnecter'; }
+  else { btn.textContent = 'Déconnexion'; btn.title = 'Ce compte n\'est pas staff'; }
+});
+
+btn.addEventListener('click', async () => {
+  if (sess.user) { await logout(); toast('Déconnecté'); return; }
+  try {
+    const cred = await login();
+    // Laisse le temps à onSession de vérifier le rôle
+    setTimeout(() => {
+      if (!sess.admin) showNotStaff(cred.user);
+      else toast('✔ Connecté en tant que staff');
+    }, 900);
+  } catch (e) {
+    if (e?.code !== 'auth/popup-closed-by-user') toast('⚠ Connexion impossible (' + (e?.code || 'erreur') + ')');
+  }
+});
+
+function showNotStaff(user) {
+  const o = document.createElement('div');
+  o.className = 'modal-bg open';
+  o.innerHTML = `<div class="dialog">
+    <h3>Compte non autorisé</h3>
+    <p>Ce compte Google n'a pas les droits staff. Si c'est ton compte, ajoute cet identifiant dans Firestore, collection <code>admins</code> (voir SECURITE.md) :</p>
+    <input readonly value="${esc(user.uid)}" onclick="this.select()"/>
+    <div class="dialog-actions"><button class="btn">Fermer</button></div>
+  </div>`;
+  o.addEventListener('click', (e) => { if (e.target === o || e.target.tagName === 'BUTTON') o.remove(); });
+  document.body.append(o);
+}

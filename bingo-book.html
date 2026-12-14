@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Bingo Book · Skyfall</title>
+<link rel="icon" href="assets/favicon.png"/>
+<link rel="stylesheet" href="css/site.css"/>
+<link rel="stylesheet" href="css/bingo.css"/>
+</head>
+<body data-page="bingo">
+<main class="bingo">
+<div class="bb-head">
+  <!-- Logo principal Bingo Book (plus grand) -->
+  <svg class="konoha-logo" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="50" cy="50" r="46" fill="none" stroke="#c8960c" stroke-width="2.5"/>
+    <circle cx="50" cy="50" r="38" fill="none" stroke="#c8960c" stroke-width="1"/>
+    <g fill="none" stroke="#c8960c">
+      <path d="M50 14 C50 14 66 27 70 47 C72 58 68 70 58 76 L50 81 L42 76 C32 70 28 58 30 47 C34 27 50 14 50 14Z" stroke-width="2"/>
+      <path d="M50 26 C50 26 44 36 44 48 C44 57 47 63 50 65 C53 63 56 57 56 48 C56 36 50 26 50 26Z" stroke-width="1.5" opacity=".6"/>
+      <line x1="50" y1="65" x2="50" y2="81" stroke-width="2.5"/>
+      <path d="M40 74 Q50 67 60 74" stroke-width="2"/>
+    </g>
+    <circle cx="50" cy="48" r="4.5" fill="#c8960c" opacity=".8"/>
+    <g fill="#c8960c" opacity=".45">
+      <circle cx="50" cy="6" r="2.5"/><circle cx="50" cy="94" r="2.5"/>
+      <circle cx="6" cy="50" r="2.5"/><circle cx="94" cy="50" r="2.5"/>
+      <circle cx="19" cy="19" r="1.8"/><circle cx="81" cy="19" r="1.8"/>
+      <circle cx="19" cy="81" r="1.8"/><circle cx="81" cy="81" r="1.8"/>
+    </g>
+  </svg>
+  <div class="title-frame">
+    <div class="seal tl">忍</div><div class="seal tr">手</div>
+    <div class="seal bl">配</div><div class="seal br">書</div>
+    <div class="bingo-pre">村の公式記録 · Registre Officiel du Village</div>
+    <h1>Bingo Book</h1>
+    <div class="village-name" id="headerServerName">天落 · Serveur Skyfall</div>
+    <div class="classified">⚠ Modification réservée au staff ⚠</div>
+  </div>
+</div>
+
+<div class="bb-admin admin-only">
+  <button class="bb-btn" id="addBtn">+ Nouvelle fiche</button>
+  <button class="bb-btn" id="importBtn" title="Copie les fiches de l'ancien site dans le nouveau format sécurisé">Importer l'ancien Bingo Book</button>
+</div>
+
+<div class="stats" id="statsBar"></div>
+
+<div class="toolbar">
+  <div class="rank-filter">
+    <div class="rf rf-all on" data-r="ALL">TOUS</div>
+    <div class="rf on" data-r="S">S</div>
+    <div class="rf on" data-r="A">A</div>
+    <div class="rf on" data-r="B">B</div>
+    <div class="rf on" data-r="C">C</div>
+    <div class="rf on" data-r="D">D</div>
+  </div>
+  <input class="search" type="text" id="searchQ" placeholder="Chercher un pseudo…"/>
+</div>
+
+<div class="book-wrap">
+  <div class="spread"><div class="book" id="book"><div style="grid-column:1/-1;text-align:center;padding:3rem;color:#8a6a6a">Chargement…</div></div></div>
+  <div class="nav-row" id="navRow" style="display:none">
+    <button class="nav-btn" id="prevBtn" aria-label="Fiche précédente">&#9664;</button>
+    <span class="page-counter" id="pageCtr"></span>
+    <button class="nav-btn" id="nextBtn" aria-label="Fiche suivante">&#9654;</button>
+  </div>
+</div>
+
+<!-- FORM -->
+<div class="overlay" id="formOverlay">
+  <div class="modal">
+    <button class="mclose" data-close>&#10005;</button>
+    <h2 id="formTitle">📋 Nouvelle Fiche Criminelle</h2>
+    <div class="frow">
+      <div class="frow-header"><label>Pseudo Discord</label><button class="fhide-btn" id="h_name" data-hide="name">▬ Visible</button></div>
+      <input type="text" id="fName" placeholder="ex: ShadowNinja"/>
+    </div>
+    <div class="frow">
+      <div class="frow-header"><label>Tag / Rôle</label><button class="fhide-btn" id="h_tag" data-hide="tag">▬ Visible</button></div>
+      <input type="text" id="fTag" placeholder="ex: Spammeur, Troll..."/>
+    </div>
+    <div class="frow">
+      <div class="frow-header"><label>Photo (depuis ton PC)</label><button class="fhide-btn" id="h_photo" data-hide="photo">▬ Visible</button></div>
+      <input type="file" id="fPhoto" accept="image/*" />
+      <img id="photoPreview" class="img-prev"/>
+    </div>
+    <div class="frow">
+      <div class="frow-header"><label>Crimes &amp; méfaits</label><button class="fhide-btn" id="h_crimes" data-hide="crimes">▬ Visible</button></div>
+      <textarea id="fCrimes" placeholder="Détaillez les infractions..."></textarea>
+    </div>
+    <div class="frow">
+      <div class="frow-header"><label>Rang de dangerosité</label><button class="fhide-btn" id="h_rank" data-hide="rank">▬ Visible</button></div>
+      <div class="rank-pick">
+        <div class="rp on" data-r="S" >S — Menace Extrême</div>
+        <div class="rp" data-r="A" >A — Très Dangereux</div>
+        <div class="rp" data-r="B" >B — Dangereux</div>
+        <div class="rp" data-r="C" >C — Nuisible</div>
+        <div class="rp" data-r="D" >D — Méfiant</div>
+      </div>
+    </div>
+    <div class="frow">
+      <div class="frow-header"><label>Statut</label><button class="fhide-btn" id="h_status" data-hide="status">▬ Visible</button></div>
+      <select id="fStatus">
+        <option value="active">🔴 Actif — En liberté</option>
+        <option value="ban">⚫ Banni — Éliminé</option>
+        <option value="watch">🟠 Sous Surveillance</option>
+        <option value="renegat">🟣 Renégat — Déserteur du Village</option>
+      </select>
+    </div>
+    <div class="frow">
+      <div class="frow-header"><label>Prime (ryō)</label><button class="fhide-btn" id="h_bounty" data-hide="bounty">▬ Visible</button></div>
+      <input type="text" id="fBounty" placeholder="ex: 50 000"/>
+    </div>
+    <div class="frow">
+      <div class="frow-header"><label>Notes du staff</label><button class="fhide-btn" id="h_notes" data-hide="notes">▬ Visible</button></div>
+      <textarea id="fNotes" placeholder="Observations confidentielles..."></textarea>
+    </div>
+    <div class="draft-toggle-row">
+      <span class="draft-toggle-label">📝 Mode brouillon — invisible pour les visiteurs</span>
+      <button class="draft-toggle-btn" id="draftToggleBtn" >NON</button>
+    </div>
+    <input type="hidden" id="fEditId"/>
+    <div class="mactions">
+      <button class="bb-btn" style="clip-path:none" data-close>Annuler</button>
+      <button class="bb-btn" style="clip-path:none;border-color:var(--red);color:#ff9999" id="saveBtn">✔ Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+
+</main>
+<script type="module" src="js/layout.js"></script>
+<script type="module" src="js/bingo.js"></script>
+</body>
+</html>
