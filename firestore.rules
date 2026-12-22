@@ -39,15 +39,6 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Anciennes collections du premier site : lecture et suppression
-    // par le staff seulement (pour l'import), plus aucune écriture.
-    match /bandits_skyfall/{id} {
-      allow read, delete: if isAdmin();
-    }
-    match /bandits_shinjuku/{id} {
-      allow read, delete: if isAdmin();
-    }
-
     // Tout le reste est interdit.
     match /{document=**} {
       allow read, write: if false;

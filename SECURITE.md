@@ -1,46 +1,46 @@
-# Sécuriser le site Skyfall (à faire une seule fois)
+# Créer le Firebase du site Skyfall (à faire une seule fois)
 
-L'ancien site contenait le mot de passe admin et les codes d'accès directement
-dans le code, et le dépôt GitHub est public : n'importe qui pouvait les lire.
-La base Firebase était aussi ouverte en écriture à tout le monde.
+Le site n'a **aucun mot de passe dans le code**. Le staff se connecte avec
+Google, et c'est Firebase qui vérifie les droits grâce aux règles de
+`firestore.rules`.
 
-Le nouveau site n'a plus **aucun mot de passe dans le code**. Le staff se
-connecte avec son compte Google, et c'est Firebase (côté serveur) qui vérifie
-les droits. Il faut faire ces réglages dans la console Firebase pour que ça marche.
+## 1. Créer le projet
+1. Va sur https://console.firebase.google.com et clique sur **Créer un projet**.
+2. Nom : `skyfall` (ou ce que tu veux). Google Analytics : pas nécessaire.
 
-Console : https://console.firebase.google.com/project/bingo-97d41
+## 2. Créer l'application web et récupérer la config
+1. Dans le projet, clique sur l'icône **Web `</>`** (« Ajouter une application »).
+2. Nom : `site-skyfall`. Ne coche pas Firebase Hosting. Clique sur **Enregistrer**.
+3. Firebase affiche un bloc `const firebaseConfig = { apiKey: ..., ... }`.
+   Copie ce bloc : il va dans `js/config.js` (`FIREBASE_CONFIG`).
+   Ces valeurs ne sont pas secrètes, tu peux les envoyer à Claude.
 
-## 1. Activer la connexion Google
-Authentication > Sign-in method > Ajouter un fournisseur > **Google** > Activer > Enregistrer.
+## 3. Activer la base de données
+1. Menu **Build > Firestore Database > Créer une base de données**.
+2. Emplacement : `eur3 (europe-west)`. Mode : **production**.
+3. Onglet **Règles** : remplace tout par le contenu de [`firestore.rules`](firestore.rules), puis **Publier**.
 
-## 2. Autoriser le domaine du site
-Authentication > Settings > **Authorized domains** > Ajouter le domaine où le
-site est hébergé (par exemple `noh711.github.io` ou `skyfall.vercel.app`).
-`localhost` est déjà autorisé pour les tests.
+## 4. Activer la connexion Google
+1. Menu **Build > Authentication > Commencer**.
+2. Onglet **Sign-in method** > **Google** > Activer > choisis ton e-mail d'assistance > Enregistrer.
+3. Onglet **Settings > Authorized domains** > **Ajouter un domaine** :
+   - `bingo-book-renegate.netlify.app` (le site)
+   - `deploy-preview-2--bingo-book-renegate.netlify.app` (l'aperçu, pour tester)
 
-## 3. Te déclarer admin
-1. Ouvre le site, clique sur **Staff** en haut à droite et connecte-toi avec Google.
+## 5. Te déclarer admin
+1. Une fois la nouvelle config en place, ouvre le site, clique sur **Staff** et connecte-toi avec Google.
 2. Une fenêtre « Compte non autorisé » affiche ton **identifiant (UID)**. Copie-le.
-3. Dans la console : Firestore Database > Démarrer une collection > nom `admins`.
+3. Dans Firestore : **Démarrer une collection** > nom `admins`.
 4. ID du document : colle ton UID. Ajoute un champ `role` = `fondateur`. Enregistre.
 5. Recharge le site : le bouton affiche « ● Staff connecté ».
 
-Fais pareil pour ton pote (ou toute personne du staff) avec son propre UID.
-Pour retirer quelqu'un du staff, supprime son document dans `admins`.
-
-## 4. Publier les règles de sécurité
-Firestore Database > **Règles** > remplace tout par le contenu du fichier
-[`firestore.rules`](firestore.rules) > **Publier**.
-
-À partir de là, plus personne ne peut écrire dans la base sans être dans `admins`.
-
-## 5. Récupérer l'ancien Bingo Book
-Sur la page Bingo Book, connecté en staff, clique sur **Importer l'ancien Bingo Book**.
-Les fiches de l'ancienne collection `bandits_skyfall` sont recopiées dans le
-nouveau format. Les champs « cachés » ne sont alors plus envoyés aux visiteurs.
+Fais pareil pour ton pote avec son propre UID. Pour retirer quelqu'un du staff,
+supprime son document dans `admins`.
 
 ## 6. Recommandé
+- Google Cloud Console > API et services > Identifiants > la clé API du projet >
+  Restrictions de sites web : n'autorise que les domaines du site.
+- L'ancien projet Firebase (`bingo-97d41`) est ouvert à tout le monde et vide :
+  supprime-le (Paramètres du projet > Supprimer le projet).
 - Si l'ancien mot de passe admin est utilisé ailleurs (Discord, mail…), change-le :
   il reste visible dans l'historique GitHub.
-- Google Cloud Console > API et services > Identifiants > la clé API du projet >
-  Restrictions de sites web : n'autorise que le domaine du site.

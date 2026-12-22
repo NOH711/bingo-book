@@ -21,7 +21,8 @@ export const TEAM = [
   { name: 'À recruter', role: 'Modérateur', desc: 'Tu veux aider le serveur ? Postule sur le Discord.', avatar: '' },
 ];
 
-// Configuration Firebase (ces valeurs sont publiques par nature :
+// Configuration Firebase : À REMPLACER par celle du nouveau projet Skyfall
+// (voir SECURITE.md, étape 2). Ces valeurs sont publiques par nature :
 // la sécurité vient de la connexion Google + des règles Firestore).
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyA3uzwoW09DCM4A45vxTAUDeVKWS_Vxsek',

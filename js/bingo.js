@@ -3,12 +3,11 @@
 //    PAS écrits du tout, et les brouillons n'y apparaissent pas.
 //  - bingo_full/{id}   : la fiche complète, lisible seulement par le staff.
 import { db, onSession } from './firebase.js';
-import { collection, doc, onSnapshot, getDocs, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+import { collection, doc, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { esc, safeImg, toast } from './util.js';
 
 const PUBLIC = 'bingo_public';
 const FULL = 'bingo_full';
-const OLD = 'bandits_skyfall'; // ancienne collection, pour l'import
 const FIELDS = ['name', 'tag', 'photo', 'crimes', 'rank', 'status', 'bounty', 'notes'];
 const RANKS = ['S', 'A', 'B', 'C', 'D'];
 
@@ -284,22 +283,4 @@ $('saveBtn').addEventListener('click', async () => {
     toast(editId ? '✔ Fiche mise à jour' : (formDraft ? '📝 Brouillon enregistré' : '✔ Fiche ajoutée'));
     closeForm();
   } catch (err) { console.error(err); toast('⚠ Enregistrement refusé (' + (err.code || 'erreur') + ')'); }
-});
-
-// Import depuis l'ancien site (collection bandits_skyfall)
-$('importBtn').addEventListener('click', async () => {
-  if (!confirm("Copier toutes les fiches de l'ancien Bingo Book Skyfall dans le nouveau format ? Les fiches déjà présentes avec le même identifiant seront remplacées.")) return;
-  try {
-    const snap = await getDocs(collection(db, OLD));
-    let n = 0;
-    for (const d of snap.docs) {
-      const o = d.data();
-      const b = { id: String(o.id || d.id), date: o.date || '', hidden: o.hidden || {}, draft: !!o.draft };
-      FIELDS.forEach((f) => { if (o[f] != null) b[f] = f === 'photo' ? (safeImg(o[f]) || null) : String(o[f]); });
-      if (!b.name) continue;
-      await persist(b);
-      n++;
-    }
-    toast(`✔ ${n} fiche(s) importée(s)`);
-  } catch (err) { console.error(err); toast('⚠ Import impossible (' + (err.code || 'erreur') + ')'); }
 });
