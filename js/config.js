@@ -46,7 +46,7 @@ export const UNIVERS = [
 // role : Fondateur, Admin, Modérateur, Animateur...
 // avatar : lien vers une image (facultatif)
 export const TEAM = [
-  { name: 'Fondateur 1', role: 'Fondateur', desc: 'Co-créateur de Skyfall.', avatar: '' },
+  { name: 'Onisuka / Mason', role: 'Fondateur', desc: 'Co-créateur de Skyfall.', avatar: '' },
   { name: 'Fondateur 2', role: 'Fondateur', desc: 'Co-créateur de Skyfall.', avatar: '' },
   { name: 'À recruter', role: 'Modérateur', desc: 'Tu veux aider le serveur ? Postule sur le Discord.', avatar: '' },
 ];
