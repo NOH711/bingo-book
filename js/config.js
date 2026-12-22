@@ -6,7 +6,7 @@
 export const SITE = {
   name: 'Skyfall',
   // Lien d'invitation Discord (mets ton vrai lien ici)
-  discordUrl: 'https://discord.gg/TON-INVITATION',
+  discordUrl: 'https://discord.gg/p52kM2CgrD',
   // Chiffres affichés sur l'accueil
   members: '100+',
   tagline: 'Le serveur communautaire pour jouer ensemble et discuter : Fortnite, Roblox, soirées RP et jeux de discussion.',
@@ -47,7 +47,6 @@ export const UNIVERS = [
 // avatar : lien vers une image (facultatif)
 export const TEAM = [
   { name: 'Onisuka / Mason', role: 'Fondateur', desc: 'Co-créateur de Skyfall.', avatar: '' },
-  { name: 'Fondateur 2', role: 'Fondateur', desc: 'Co-créateur de Skyfall.', avatar: '' },
   { name: 'À recruter', role: 'Modérateur', desc: 'Tu veux aider le serveur ? Postule sur le Discord.', avatar: '' },
 ];
 
