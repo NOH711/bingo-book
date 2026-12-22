@@ -132,7 +132,7 @@ function emptyWall() {
 
 function renderRanks(drafts) {
   const count = (r) => entries.filter((b) => rankOf(b) === r).length;
-  const btn = (key, inner, cls = '') => `<button type="button" class="bb-rank ${cls}" data-filter="${key}" data-r="${key}" aria-pressed="${filter === key}">${inner}</button>`;
+  const btn = (key, inner, cls = '') => `<button type="button" class="bb-rank ${cls}" data-filter="${key}" data-r="${key}" aria-pressed="${filter === key}"${RANKS[key] ? ` title="Rang ${key}, ${RANKS[key].label.toLowerCase()}" aria-label="Rang ${key}, ${RANKS[key].label.toLowerCase()} : ${count(key)}"` : ''}>${inner}</button>`;
   const focused = document.activeElement?.dataset?.filter;
   $('ranks').innerHTML = btn('ALL', `Tous <b>${entries.length}</b>`, 'plain')
     + KEYS.map((r) => btn(r, `<i>${r}</i><span class="lbl">${RANKS[r].label}</span> <b>${count(r)}</b>`)).join('')
