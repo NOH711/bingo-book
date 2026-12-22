@@ -5,7 +5,7 @@ import { esc, toast } from './util.js';
 
 const PAGES = [
   ['index.html', 'accueil', 'Accueil'],
-  ['jeux.html', 'jeux', 'Jeux'],
+  ['univers.html', 'univers', 'Univers'],
   ['evenements.html', 'evenements', 'Événements'],
   ['bingo-book.html', 'bingo', 'Bingo Book'],
   ['equipe.html', 'equipe', 'Équipe'],

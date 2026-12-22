@@ -24,8 +24,8 @@ Google, et c'est Firebase qui vérifie les droits grâce aux règles de
 1. Menu **Build > Authentication > Commencer**.
 2. Onglet **Sign-in method** > **Google** > Activer > choisis ton e-mail d'assistance > Enregistrer.
 3. Onglet **Settings > Authorized domains** > **Ajouter un domaine** :
-   - `bingo-book-renegate.netlify.app` (le site)
-   - `deploy-preview-2--bingo-book-renegate.netlify.app` (l'aperçu, pour tester)
+   - `skyfall-officiel.netlify.app` (le site)
+   - `deploy-preview-2--skyfall-officiel.netlify.app` (l'aperçu, pour tester)
 
 ## 5. Te déclarer admin
 1. Une fois la nouvelle config en place, ouvre le site, clique sur **Staff** et connecte-toi avec Google.

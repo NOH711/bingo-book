@@ -2,8 +2,9 @@
 import { db, onSession } from './firebase.js';
 import { collection, doc, onSnapshot, setDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
 import { esc, safeUrl, toast } from './util.js';
+import { UNIVERS } from './config.js';
 
-const GAMES = ['Fortnite', 'Roblox', 'RP / Discussion', 'Autre'];
+const GAMES = ['Tout Skyfall', ...UNIVERS.map((u) => u.name)];
 const col = collection(db, 'events');
 let all = [];
 
@@ -25,7 +26,7 @@ function card(e) {
   return `<article class="card event${past ? ' past' : ''}">
     <div class="event-date"><b>${esc(p.day)}</b><span>${esc(p.month)}</span></div>
     <div>
-      <span class="tag">${esc(e.game || 'Autre')}</span>
+      <span class="tag">${esc(e.game || 'Tout Skyfall')}</span>
       <h3>${esc(e.title)}</h3>
       <div class="meta">${esc(p.time)}${past ? ' · terminé' : ''}</div>
       ${e.description ? `<p>${esc(e.description)}</p>` : ''}
@@ -38,11 +39,12 @@ function card(e) {
   </article>`;
 }
 
-export function mountEvents(el, { limit = 0, upcomingOnly = false, onCount } = {}) {
+export function mountEvents(el, { limit = 0, upcomingOnly = false, onCount, game } = {}) {
   const draw = () => {
     const now = Date.now() - 3 * 3600e3;
-    const upcoming = all.filter((e) => new Date(e.date) >= now).sort((a, b) => a.date.localeCompare(b.date));
-    const past = all.filter((e) => !(new Date(e.date) >= now)).sort((a, b) => b.date.localeCompare(a.date));
+    const pool = game ? all.filter((e) => e.game === game || e.game === 'Tout Skyfall') : all;
+    const upcoming = pool.filter((e) => new Date(e.date) >= now).sort((a, b) => a.date.localeCompare(b.date));
+    const past = pool.filter((e) => !(new Date(e.date) >= now)).sort((a, b) => b.date.localeCompare(a.date));
     let list = upcomingOnly ? upcoming : [...upcoming, ...past];
     if (limit) list = list.slice(0, limit);
     onCount?.(upcoming.length);

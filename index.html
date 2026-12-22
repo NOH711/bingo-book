@@ -21,32 +21,32 @@
       </div>
       <div class="hero-stats">
         <div><b id="statMembers">100+</b><span>membres</span></div>
-        <div><b>3</b><span>univers de jeu</span></div>
+        <div><b id="statUnivers">–</b><span>univers</span></div>
         <div><b id="statEvents">–</b><span>événements à venir</span></div>
       </div>
     </div>
     <div class="hero-art"><img src="assets/skyfall-logo.jpg" alt="Logo du serveur Skyfall" width="256" height="257"/></div>
   </section>
 
-  <h2 class="section-title">Ce qu'on fait sur Skyfall</h2>
-  <div class="grid">
-    <a class="card" href="jeux.html#fortnite"><div class="ico">🎯</div><h3>Fortnite</h3><p>Parties en équipe, créatif et soirées customs entre membres.</p></a>
-    <a class="card" href="jeux.html#roblox"><div class="ico">🧱</div><h3>Roblox</h3><p>Expériences à plusieurs, jeux bac à sable et défis communautaires.</p></a>
-    <a class="card" href="jeux.html#discussion"><div class="ico">💬</div><h3>RP et discussion</h3><p>Jeux de discussion, roleplay et salons pour simplement parler.</p></a>
-    <a class="card" href="bingo-book.html"><div class="ico">📕</div><h3>Bingo Book</h3><p>Le registre des fauteurs de trouble du serveur, tenu par le staff.</p></a>
-  </div>
+  <h2 class="section-title">Les univers Skyfall <a href="univers.html">Tout voir →</a></h2>
+  <div class="grid" id="universGrid"></div>
 
   <h2 class="section-title">Prochains événements <a href="evenements.html">Tout voir →</a></h2>
   <div id="nextEvents" class="grid" style="grid-template-columns:1fr"><div class="empty">Chargement…</div></div>
 </main>
 
 <script type="module">
-import { SITE } from './js/config.js';
+import { SITE, UNIVERS } from './js/config.js';
+import { esc } from './js/util.js';
 import './js/layout.js';
 import { mountEvents } from './js/events.js';
 document.getElementById('tagline').textContent = SITE.tagline;
 document.getElementById('joinBtn').href = SITE.discordUrl;
 document.getElementById('statMembers').textContent = SITE.members;
+document.getElementById('statUnivers').textContent = UNIVERS.length;
+document.getElementById('universGrid').innerHTML = UNIVERS.map((u) => `
+  <a class="card" href="univers.html?u=${encodeURIComponent(u.id)}"><div class="ico">${esc(u.icon)}</div><h3>${esc(u.name)}</h3><p>${esc(u.short)}</p></a>`).join('')
+  + `<a class="card" href="bingo-book.html"><div class="ico">📕</div><h3>Bingo Book</h3><p>Le registre des fauteurs de trouble du serveur, tenu par le staff.</p></a>`;
 mountEvents(document.getElementById('nextEvents'), {
   limit: 3, upcomingOnly: true,
   onCount: (n) => { document.getElementById('statEvents').textContent = n; },
