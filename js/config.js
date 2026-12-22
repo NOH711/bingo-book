@@ -21,14 +21,13 @@ export const TEAM = [
   { name: 'À recruter', role: 'Modérateur', desc: 'Tu veux aider le serveur ? Postule sur le Discord.', avatar: '' },
 ];
 
-// Configuration Firebase : À REMPLACER par celle du nouveau projet Skyfall
-// (voir SECURITE.md, étape 2). Ces valeurs sont publiques par nature :
+// Configuration Firebase du projet Skyfall (ces valeurs sont publiques par nature :
 // la sécurité vient de la connexion Google + des règles Firestore).
 export const FIREBASE_CONFIG = {
-  apiKey: 'AIzaSyA3uzwoW09DCM4A45vxTAUDeVKWS_Vxsek',
-  authDomain: 'bingo-97d41.firebaseapp.com',
-  projectId: 'bingo-97d41',
-  storageBucket: 'bingo-97d41.firebasestorage.app',
-  messagingSenderId: '943407990336',
-  appId: '1:943407990336:web:225ddb37b7b20568aa41a5',
+  apiKey: 'AIzaSyBoUWnmxaM-CTrlfkHV61LxAYONAAy9FuM',
+  authDomain: 'skyfall-f8a00.firebaseapp.com',
+  projectId: 'skyfall-f8a00',
+  storageBucket: 'skyfall-f8a00.firebasestorage.app',
+  messagingSenderId: '645936721574',
+  appId: '1:645936721574:web:320c18d78869ceab9a8e67',
 };
