@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Événements · Skyfall</title>
+<link rel="icon" href="assets/favicon.png"/>
+<link rel="stylesheet" href="css/site.css"/>
+</head>
+<body data-page="evenements">
+<main>
+  <div class="page-head">
+    <span class="eyebrow">Agenda</span>
+    <h1>Événements</h1>
+    <p>Soirées customs, tournois, sessions RP : tout ce qui est prévu sur Skyfall.</p>
+    <button class="btn primary admin-only" id="addEvent" style="margin-top:1rem">+ Nouvel événement</button>
+  </div>
+  <div id="events" class="grid" style="grid-template-columns:1fr"><div class="empty">Chargement…</div></div>
+</main>
+<script type="module">
+import './js/layout.js';
+import { mountEvents, openEventForm } from './js/events.js';
+mountEvents(document.getElementById('events'), {});
+document.getElementById('addEvent').addEventListener('click', () => openEventForm());
+</script>
+</body>
+</html>
