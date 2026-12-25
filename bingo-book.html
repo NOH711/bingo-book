@@ -4,86 +4,38 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Bingo Book · Skyfall</title>
-<meta name="description" content="Les membres recherchés par le staff de Skyfall, du rang S au rang D."/>
+<meta name="description" content="Le registre officiel du village : les fiches de primes du serveur Skyfall, du rang S au rang D."/>
 <link rel="icon" href="assets/favicon.png"/>
 <link rel="stylesheet" href="css/site.css"/>
 <link rel="stylesheet" href="css/bingo.css"/>
 </head>
 <body data-page="bingo">
-<main class="bingo">
-  <header class="bb-head">
-    <div>
-      <h1>Bingo Book</h1>
-      <p>Les membres recherchés par le staff de Skyfall. Les plus dangereux ont la plus grande affiche.</p>
-    </div>
-    <button class="btn primary admin-only" id="addBtn">Nouvelle fiche</button>
-  </header>
+<main class="bingo" id="bingo">
+  <div class="staffbar" id="staffbar" hidden></div>
 
-  <div class="bb-tools">
-    <div class="bb-ranks" id="ranks" role="group" aria-label="Filtrer par rang"></div>
-    <input class="bb-search" type="search" id="searchQ" placeholder="Chercher un pseudo" aria-label="Chercher un pseudo"/>
+  <img class="emblem" src="assets/bingo/embleme.svg" alt="" width="128" height="128"/>
+  <div class="frame">
+    <span class="medal tl" aria-hidden="true">忍</span><span class="medal tr" aria-hidden="true">手</span>
+    <span class="medal bl" aria-hidden="true">配</span><span class="medal br" aria-hidden="true">書</span>
+    <p class="over">REGISTRE OFFICIEL DU VILLAGE</p>
+    <h1 aria-label="Bingo Book">BINGO BOOK</h1>
+    <p class="under"><span lang="ja">天落</span> · Serveur Skyfall</p>
   </div>
 
-  <div class="wall" id="wall" aria-live="polite"><p class="wall-msg">Chargement des fiches…</p></div>
+  <div class="counts" id="counts"></div>
+  <div class="filters">
+    <div id="ranks" role="group" aria-label="Filtrer les fiches"></div>
+    <label class="find">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input type="search" id="searchQ" placeholder="Chercher un pseudo…" aria-label="Chercher un pseudo"/>
+    </label>
+  </div>
 
-  <!-- Dossier d'un membre -->
-  <dialog class="dossier" id="dossier" aria-labelledby="dossierName"></dialog>
+  <div class="list" id="list" aria-live="polite"><p class="void">Chargement des fiches…</p></div>
 
-  <!-- Formulaire staff -->
-  <dialog class="bb-form" id="formDialog" aria-labelledby="formTitle">
-    <form id="ficheForm" novalidate>
-      <div class="bf-fields">
-        <h2 id="formTitle">Nouvelle fiche</h2>
-        <p class="bf-help">Un champ « Caché » reste lisible par le staff, mais les visiteurs voient « Classifié ».</p>
-
-        <div class="bf-row">
-          <label for="fName">Pseudo Discord</label><button type="button" class="bf-hide" data-hide="name"></button>
-          <input type="text" id="fName" maxlength="60" autocomplete="off"/>
-        </div>
-        <div class="bf-row">
-          <label for="fTag">Surnom ou rôle</label><button type="button" class="bf-hide" data-hide="tag"></button>
-          <input type="text" id="fTag" maxlength="80" placeholder="Ex. : spammeur, troll" autocomplete="off"/>
-        </div>
-        <div class="bf-row">
-          <label for="fPhoto">Photo</label><button type="button" class="bf-hide" data-hide="photo"></button>
-          <div class="bf-photo"><input type="file" id="fPhoto" accept="image/*"/><button type="button" class="btn small" id="photoClear" hidden>Retirer la photo</button></div>
-        </div>
-        <div class="bf-row" role="radiogroup" aria-labelledby="rankLabel">
-          <span class="bf-label" id="rankLabel">Rang</span><button type="button" class="bf-hide" data-hide="rank"></button>
-          <div class="bf-ranks" id="fRanks"></div>
-        </div>
-        <div class="bf-two">
-          <div class="bf-row">
-            <label for="fStatus">Statut</label><button type="button" class="bf-hide" data-hide="status"></button>
-            <select id="fStatus">
-              <option value="active">Recherché</option>
-              <option value="watch">Surveillé</option>
-              <option value="renegat">Renégat</option>
-              <option value="ban">Banni</option>
-            </select>
-          </div>
-          <div class="bf-row">
-            <label for="fBounty">Prime (ryō)</label><button type="button" class="bf-hide" data-hide="bounty"></button>
-            <input type="text" id="fBounty" maxlength="30" placeholder="Ex. : 50 000" autocomplete="off"/>
-          </div>
-        </div>
-        <div class="bf-row">
-          <label for="fCrimes">Méfaits</label><button type="button" class="bf-hide" data-hide="crimes"></button>
-          <textarea id="fCrimes" maxlength="3000"></textarea>
-        </div>
-        <div class="bf-row">
-          <label for="fNotes">Notes du staff</label><button type="button" class="bf-hide" data-hide="notes"></button>
-          <textarea id="fNotes" maxlength="3000"></textarea>
-        </div>
-        <label class="bf-draft"><input type="checkbox" id="fDraft"/> <span>Garder en brouillon, visible par le staff seulement</span></label>
-      </div>
-      <div class="bf-preview" id="preview" aria-hidden="true"></div>
-      <div class="bf-actions">
-        <button type="button" class="btn" id="formCancel">Annuler</button>
-        <button type="submit" class="btn primary" id="saveBtn">Enregistrer</button>
-      </div>
-    </form>
-  </dialog>
+  <dialog class="bingo-dialog" id="viewDialog" aria-label="Fiche"></dialog>
+  <dialog class="bingo-dialog" id="formDialog" aria-labelledby="formTitle"></dialog>
+  <dialog class="bingo-dialog" id="askDialog" style="--dw:480px" aria-label="Confirmation"></dialog>
 </main>
 <script type="module" src="js/layout.js"></script>
 <script type="module" src="js/bingo.js"></script>

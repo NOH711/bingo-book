@@ -18,7 +18,7 @@ export const SITE = {
 export const UNIVERS = [
   {
     id: 'rp', name: 'Skyfall RP', icon: '🎭',
-    short: 'Le roleplay principal de Skyfall : incarne un personnage et vis des histoires avec la communauté.',
+    short: 'Le roleplay principal de Skyfall : incarne un personnage et vis des histoires avec la communauté.',
     desc: "Skyfall RP est l'univers principal du serveur. Crée ton personnage, rejoins les scénarios et fais avancer l'histoire avec les autres joueurs.",
     points: ['Salons RP avec leurs propres règles', 'Scénarios et événements menés par le staff', 'Le Bingo Book garde la trace des fauteurs de trouble'],
   },

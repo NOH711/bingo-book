@@ -39,14 +39,15 @@
 import { SITE, UNIVERS } from './js/config.js';
 import { esc } from './js/util.js';
 import './js/layout.js';
+import { universIcon, BOOK_ICON } from './js/icons.js';
 import { mountEvents } from './js/events.js';
 document.getElementById('tagline').textContent = SITE.tagline;
 document.getElementById('joinBtn').href = SITE.discordUrl;
 document.getElementById('statMembers').textContent = SITE.members;
 document.getElementById('statUnivers').textContent = UNIVERS.length;
 document.getElementById('universGrid').innerHTML = UNIVERS.map((u) => `
-  <a class="card" href="univers.html?u=${encodeURIComponent(u.id)}"><div class="ico">${esc(u.icon)}</div><h3>${esc(u.name)}</h3><p>${esc(u.short)}</p></a>`).join('')
-  + `<a class="card" href="bingo-book.html"><div class="ico">📕</div><h3>Bingo Book</h3><p>Le registre des fauteurs de trouble du serveur, tenu par le staff.</p></a>`;
+  <a class="card" href="univers.html?u=${encodeURIComponent(u.id)}">${universIcon(u)}<h3>${esc(u.name)}</h3><p>${esc(u.short)}</p></a>`).join('')
+  + `<a class="card" href="bingo-book.html">${BOOK_ICON}<h3>Bingo Book</h3><p>Le registre des fauteurs de trouble du serveur, tenu par le staff.</p></a>`;
 mountEvents(document.getElementById('nextEvents'), {
   limit: 3, upcomingOnly: true,
   onCount: (n) => { document.getElementById('statEvents').textContent = n; },

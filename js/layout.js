@@ -41,17 +41,20 @@ footer.innerHTML = `<span>© ${new Date().getFullYear()} ${esc(SITE.name)} · Se
   <a href="${esc(SITE.discordUrl)}" target="_blank" rel="noopener">Discord</a>`;
 document.body.append(footer);
 
-// Neige qui tombe (« Skyfall »)
-const snow = document.createElement('div');
-snow.className = 'snow';
-snow.setAttribute('aria-hidden', 'true');
-for (let i = 0; i < 40; i++) {
+// Ciel : étoiles sur Univers et Bingo Book, neige (« Skyfall ») sur les autres pages
+const starry = ['univers', 'bingo'].includes(current);
+const sky = document.createElement('div');
+sky.className = starry ? 'stars' : 'snow';
+sky.setAttribute('aria-hidden', 'true');
+for (let i = 0; i < (starry ? 55 : 40); i++) {
   const f = document.createElement('i');
   const size = 1 + Math.random() * 2.5;
-  f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;animation-duration:${9 + Math.random() * 14}s;animation-delay:-${Math.random() * 20}s;opacity:${0.25 + Math.random() * 0.5}`;
-  snow.appendChild(f);
+  f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;` + (starry
+    ? `top:${Math.random() * 100}%;animation-duration:${4 + Math.random() * 5}s;animation-delay:-${Math.random() * 9}s`
+    : `animation-duration:${9 + Math.random() * 14}s;animation-delay:-${Math.random() * 20}s;opacity:${0.25 + Math.random() * 0.5}`);
+  sky.appendChild(f);
 }
-document.body.prepend(snow);
+document.body.prepend(sky);
 
 // Bouton Staff : connexion Google, puis vérification côté Firestore
 const btn = document.getElementById('staffBtn');
