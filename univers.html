@@ -13,6 +13,7 @@
 import './js/layout.js';
 import { UNIVERS } from './js/config.js';
 import { esc } from './js/util.js';
+import { universIcon } from './js/icons.js';
 import { mountEvents } from './js/events.js';
 
 const root = document.getElementById('root');
@@ -27,9 +28,9 @@ if (!u) {
       <h1>Choisis ton univers</h1>
       <p>Skyfall regroupe plusieurs communautés sous un même toit. Chacune a ses joueurs, ses salons et ses événements.</p>
     </div>
-    <div class="grid">${UNIVERS.map((x) => `
+    <div class="univers-grid">${UNIVERS.map((x) => `
       <a class="card" href="univers.html?u=${encodeURIComponent(x.id)}">
-        <div class="ico">${esc(x.icon)}</div><h3>${esc(x.name)}</h3><p>${esc(x.short)}</p>
+        ${universIcon(x)}<h3>${esc(x.name)}</h3><p>${esc(x.short)}</p>
       </a>`).join('')}
     </div>`;
 } else {
@@ -38,10 +39,11 @@ if (!u) {
     <p><a href="univers.html">← Tous les univers</a></p>
     <div class="page-head" style="margin-top:1rem">
       <span class="eyebrow">Univers Skyfall</span>
-      <h1>${esc(u.icon)} ${esc(u.name)}</h1>
+      <h1>${universIcon(u)}${esc(u.name)}</h1>
       <p>${esc(u.desc)}</p>
     </div>
     ${u.points?.length ? `<div class="card"><h3>Comment participer</h3><ul style="margin:.5rem 0 0 1.1rem;color:var(--muted)">${u.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+    ${u.id === 'rp' ? '<p style="margin-top:1.2rem"><a class="btn" href="bingo-book.html">Ouvrir le Bingo Book</a></p>' : ''}
     <h2 class="section-title">Événements ${esc(u.name)}</h2>
     <div id="events" class="grid" style="grid-template-columns:1fr"><div class="empty">Chargement…</div></div>`;
   mountEvents(document.getElementById('events'), { game: u.name });

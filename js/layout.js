@@ -1,6 +1,6 @@
 // En-tête, menu, pied de page, neige et bouton « Staff » communs à toutes les pages.
 import { SITE } from './config.js';
-import { onSession, login, logout } from './firebase.js';
+import { onSession, login, logout, isStaff } from './firebase.js';
 import { esc, toast } from './util.js';
 
 const PAGES = [
@@ -30,10 +30,11 @@ header.innerHTML = `
 document.body.prepend(header);
 
 const burger = header.querySelector('.burger');
-burger.addEventListener('click', () => {
-  const open = header.classList.toggle('open');
+const setMenu = (open) => {
+  header.classList.toggle('open', open);
   burger.setAttribute('aria-expanded', open);
-});
+};
+burger.addEventListener('click', () => setMenu(!header.classList.contains('open')));
 
 const footer = document.createElement('footer');
 footer.className = 'site-footer';
@@ -41,17 +42,20 @@ footer.innerHTML = `<span>© ${new Date().getFullYear()} ${esc(SITE.name)} · Se
   <a href="${esc(SITE.discordUrl)}" target="_blank" rel="noopener">Discord</a>`;
 document.body.append(footer);
 
-// Neige qui tombe (« Skyfall »)
-const snow = document.createElement('div');
-snow.className = 'snow';
-snow.setAttribute('aria-hidden', 'true');
-for (let i = 0; i < 40; i++) {
+// Ciel : étoiles sur Univers et Bingo Book, neige (« Skyfall ») sur les autres pages
+const starry = ['univers', 'bingo'].includes(current);
+const sky = document.createElement('div');
+sky.className = starry ? 'stars' : 'snow';
+sky.setAttribute('aria-hidden', 'true');
+for (let i = 0; i < (starry ? 55 : 40); i++) {
   const f = document.createElement('i');
   const size = 1 + Math.random() * 2.5;
-  f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;animation-duration:${9 + Math.random() * 14}s;animation-delay:-${Math.random() * 20}s;opacity:${0.25 + Math.random() * 0.5}`;
-  snow.appendChild(f);
+  f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;` + (starry
+    ? `top:${Math.random() * 100}%;animation-duration:${4 + Math.random() * 5}s;animation-delay:-${Math.random() * 9}s`
+    : `animation-duration:${9 + Math.random() * 14}s;animation-delay:-${Math.random() * 20}s;opacity:${0.25 + Math.random() * 0.5}`);
+  sky.appendChild(f);
 }
-document.body.prepend(snow);
+document.body.prepend(sky);
 
 // Bouton Staff : connexion Google, puis vérification côté Firestore
 const btn = document.getElementById('staffBtn');
@@ -64,17 +68,25 @@ onSession((s) => {
   else { btn.textContent = 'Déconnexion'; btn.title = 'Ce compte n\'est pas staff'; }
 });
 
+const LOGIN_ERRORS = {
+  'auth/unauthorized-domain': "La connexion staff n'est pas activée sur cette adresse. Utilise le site officiel, ou ajoute l'adresse aux domaines autorisés de Firebase.",
+  'auth/popup-blocked': 'Ton navigateur a bloqué la fenêtre de connexion. Autorise les pop-ups pour ce site, puis réessaie.',
+  'auth/network-request-failed': 'Pas de réponse de Google. Vérifie ta connexion internet, puis réessaie.',
+  unavailable: 'Pas de réponse de Firebase. Vérifie ta connexion internet, puis recharge la page.',
+};
+const CLOSED_BY_USER = ['auth/popup-closed-by-user', 'auth/cancelled-popup-request'];
+
 btn.addEventListener('click', async () => {
+  setMenu(false);
   if (sess.user) { await logout(); toast('Déconnecté'); return; }
   try {
-    const cred = await login();
-    // Laisse le temps à onSession de vérifier le rôle
-    setTimeout(() => {
-      if (!sess.admin) showNotStaff(cred.user);
-      else toast('✔ Connecté en tant que staff');
-    }, 900);
+    const { user } = await login();
+    if (await isStaff(user)) toast('Connecté en tant que staff');
+    else showNotStaff(user);
   } catch (e) {
-    if (e?.code !== 'auth/popup-closed-by-user') toast('⚠ Connexion impossible (' + (e?.code || 'erreur') + ')');
+    if (CLOSED_BY_USER.includes(e?.code)) return;
+    console.error(e);
+    toast(LOGIN_ERRORS[e?.code] || `Connexion impossible. Réessaie dans un instant (${e?.code || 'erreur'}).`);
   }
 });
 

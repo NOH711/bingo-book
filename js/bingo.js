@@ -1,286 +1,353 @@
-// Bingo Book sécurisé.
-//  - bingo_public/{id} : ce que tout le monde voit. Les champs cachés n'y sont
-//    PAS écrits du tout, et les brouillons n'y apparaissent pas.
-//  - bingo_full/{id}   : la fiche complète, lisible seulement par le staff.
-import { db, onSession } from './firebase.js';
-import { collection, doc, onSnapshot, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
-import { esc, safeImg, toast } from './util.js';
-
-const PUBLIC = 'bingo_public';
-const FULL = 'bingo_full';
-const FIELDS = ['name', 'tag', 'photo', 'crimes', 'rank', 'status', 'bounty', 'notes'];
-const RANKS = ['S', 'A', 'B', 'C', 'D'];
-
-const RI = {
-  S: { label: 'Menace Extrême', color: '#cc0000', pct: 100, desc: 'Danger absolu pour le serveur' },
-  A: { label: 'Très Dangereux', color: '#cc7700', pct: 80, desc: 'Menace sérieuse à neutraliser' },
-  B: { label: 'Dangereux', color: '#b8a000', pct: 60, desc: 'Fauteur de trouble confirmé' },
-  C: { label: 'Nuisible', color: '#1a7a1a', pct: 40, desc: "Trouble à l'ordre du serveur" },
-  D: { label: 'Méfiant', color: '#666', pct: 20, desc: 'Comportement suspect' },
-};
-const SI = {
-  active: { cls: 'sa', txt: '🔴 Actif' }, ban: { cls: 'sb', txt: '⚫ Banni' },
-  watch: { cls: 'sw', txt: '🟠 Surveillance' }, renegat: { cls: 'sr', txt: '🟣 Renégat' },
-};
+// Page Bingo Book : affichage, fenêtres et actions du staff.
+// Les données (et ce qui est public ou non) sont dans bingo-data.js.
+// L'adresse de la page (#fiche-ID) dit quelle fiche est ouverte.
+import { onSession } from './firebase.js';
+import { esc, safeImg, safeUrl, toast } from './util.js';
+import { RANKS, STATUS, firestoreStore, toPublic } from './bingo-data.js';
 
 const $ = (id) => document.getElementById(id);
-let entries = [], filtered = [], idx = 0, isAdmin = false, unsub = null;
-let activeFilters = new Set(RANKS);
+const KEYS = Object.keys(RANKS);
+const viewDialog = $('viewDialog'), formDialog = $('formDialog'), askDialog = $('askDialog');
 
-// ── Données ────────────────────────────────────────────────
-function listen(colName) {
+let store = firestoreStore, unsub = null;
+let entries = [], shown = [], loaded = false;
+let isAdmin = false;          // vrai rôle, vérifié par Firebase
+let asVisitor = false;        // « Aperçu : Visiteur » : ne change que l'affichage
+let filter = 'ALL';           // 'ALL', 'DRAFT', 'REJECTED' ou une lettre de rang
+
+const staff = () => isAdmin && !asVisitor;
+const num = (n) => new Intl.NumberFormat('fr-FR').format(n).replace(/\s/g, '\u00a0');
+const ryo = (n) => `${num(n)}\u00a0ryō`;
+
+const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const I = {
+  eyeOff: svg('<path d="M3 3l18 18M10.600 6.100A9 9 0 0 1 12 6c6 0 9.500 6 9.500 6a17 17 0 0 1-2.700 3.300M6.500 7.600A16 16 0 0 0 2.500 12S6 18 12 18a9 9 0 0 0 4.200-1M10 10a3 3 0 0 0 4 4"/>'),
+  ok: svg('<circle cx="12" cy="12" r="9"/><path d="m8.500 12.200 2.500 2.500 4.700-5"/>'),
+  trash: svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+};
+const STAR = '<svg viewBox="0 0 40 40" fill="currentColor" aria-hidden="true"><path d="M20 0c1.500 13 6 18.500 20 20-14 1.500-18.500 7-20 20C18.500 27 14 21.500 0 20 14 18.500 18.500 13 20 0Z"/></svg>';
+const hexIn = (r) => `<svg viewBox="0 0 42 46" aria-hidden="true"><path class="o" d="M21 1.500 40 12v22L21 44.500 2 34V12Z"/><path class="i" d="M21 5.500 36.500 14v18L21 40.500 5.500 32V14Z"/></svg><b>${r}</b>`;
+const SLASH = '<svg class="slash" viewBox="0 0 126 84" aria-hidden="true"><path fill="#1e1b18" d="M0 84 28 60l14-4 22-19 13-3L126 0 98 25l-14 5-20 18-14 4Z"/><path fill="#efe6d5" d="M7 78 30 62l14-4 22-19 13-3 38-28-20 19-14 5-20 18-14 4Z"/></svg>';
+
+// ── Session et données ─────────────────────────────────────
+function start(admin) {
+  if (unsub && admin === isAdmin) return;
   unsub?.();
-  unsub = onSnapshot(collection(db, colName), (snap) => {
-    entries = snap.docs.map((d) => ({ ...d.data(), id: d.id }))
-      .sort((a, b) => String(b.id).localeCompare(String(a.id)));
-    applyFilters(false);
+  isAdmin = admin;
+  entries = [];
+  loaded = false;
+  if (!admin) {
+    // Déconnexion : rien de réservé au staff ne doit rester à l'écran.
+    asVisitor = false;
+    filter = 'ALL';
+    [viewDialog, formDialog, askDialog].forEach((d) => { d.close(); d.innerHTML = ''; });
+  }
+  unsub = store.listen(admin, (list) => {
+    loaded = true;
+    entries = list.sort((a, b) => KEYS.indexOf(a.rank) - KEYS.indexOf(b.rank) || b.id.localeCompare(a.id));
+    render();
   }, (err) => {
     console.error(err);
-    $('book').innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:3rem;color:#c88">Impossible de charger le Bingo Book.</div>`;
+    $('list').innerHTML = '<p class="void">Impossible de charger les fiches. Vérifie ta connexion, puis recharge la page.</p>';
   });
 }
 
-onSession((s) => {
-  isAdmin = s.admin;
-  listen(isAdmin ? FULL : PUBLIC);
-});
+/** Ce que la vue actuelle a le droit de montrer. */
+const visible = () => (staff() ? entries : entries.filter((f) => f.state === 'published').map((f) => ({ ...toPublic(f), state: 'published', hiddenFields: [] })));
 
-/** Version publique : sans les champs cachés. */
-function toPublic(b) {
-  const pub = { id: b.id, date: b.date || '', hidden: {} };
-  FIELDS.forEach((f) => {
-    if (b.hidden?.[f]) pub.hidden[f] = true;
-    else if (b[f] != null && b[f] !== '') pub[f] = b[f];
-  });
-  return pub;
-}
-
-async function persist(b) {
-  const batch = writeBatch(db);
-  batch.set(doc(db, FULL, b.id), b);
-  if (b.draft) batch.delete(doc(db, PUBLIC, b.id));
-  else batch.set(doc(db, PUBLIC, b.id), toPublic(b));
-  await batch.commit();
-}
-
-async function remove(id) {
-  const batch = writeBatch(db);
-  batch.delete(doc(db, FULL, id));
-  batch.delete(doc(db, PUBLIC, id));
-  await batch.commit();
-}
-
-// ── Filtres ────────────────────────────────────────────────
-function applyFilters(resetIdx = true) {
-  const q = $('searchQ').value.toLowerCase();
-  filtered = entries.filter((b) => {
-    if (b.draft && !isAdmin) return false;
-    if (b.rank && !activeFilters.has(b.rank)) return false;
-    if (!b.rank && activeFilters.size !== RANKS.length) return false;
-    return [b.name, b.tag, b.crimes].some((t) => String(t || '').toLowerCase().includes(q));
-  });
-  if (resetIdx) idx = 0;
-  idx = Math.min(idx, Math.max(0, filtered.length - 1));
-  render();
-  renderStats();
-}
-
-document.querySelectorAll('.rf').forEach((el) => el.addEventListener('click', () => {
-  const r = el.dataset.r;
-  if (r === 'ALL') activeFilters = activeFilters.size === RANKS.length ? new Set() : new Set(RANKS);
-  else activeFilters.has(r) ? activeFilters.delete(r) : activeFilters.add(r);
-  document.querySelectorAll('.rf').forEach((f) => f.classList.toggle('on',
-    f.dataset.r === 'ALL' ? activeFilters.size === RANKS.length : activeFilters.has(f.dataset.r)));
-  applyFilters();
-}));
-$('searchQ').addEventListener('input', () => applyFilters());
-
-// ── Affichage ──────────────────────────────────────────────
-function RW(b, field, inner) {
-  const hidden = !!b.hidden?.[field];
-  if (!isAdmin) return hidden ? `<div class="classified-box">██ CLASSIFIÉ ██</div>` : inner;
-  return `<div class="rw${hidden ? ' is-hidden' : ''}"><div class="rc">${inner}</div>
-    <button class="rtoggle${hidden ? ' active' : ''}" data-redact="${field}" title="${hidden ? 'Caché aux visiteurs : cliquer pour afficher' : 'Visible : cliquer pour cacher'}">${hidden ? '🔒' : '▬'}</button></div>`;
-}
-
+// ── Page ───────────────────────────────────────────────────
 function render() {
-  const book = $('book'), nav = $('navRow');
-  if (!filtered.length) {
-    book.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:4rem 2rem;color:#8a6a6a"><div style="font-size:4rem;opacity:.15;margin-bottom:1rem">✦</div><p style="font-style:italic">${entries.length ? 'Aucun résultat.' : 'Le Bingo Book est vide.' + (isAdmin ? ' Ajoute la première fiche.' : '')}</p></div>`;
-    nav.style.display = 'none';
-    book.classList.add('empty-book');
+  renderStaffbar();
+  if (!loaded) return;
+  const all = visible();
+  const live = all.filter((f) => f.state !== 'rejected');
+  const drafts = all.filter((f) => f.state === 'draft').length;
+  const rejected = all.length - live.length;
+  if (filter === 'REJECTED' && !rejected) filter = 'ALL';
+
+  const q = $('searchQ').value.trim().toLowerCase();
+  shown = all.filter((f) => (filter === 'REJECTED' ? f.state === 'rejected' : f.state !== 'rejected')
+    && (filter !== 'DRAFT' || f.state === 'draft')
+    && (!RANKS[filter] || f.rank === filter)
+    && f.name.toLowerCase().includes(q));
+
+  $('bingo').classList.toggle('has-fiches', live.length > 0);
+  $('counts').innerHTML = `<span class="pill">TOTAL : ${live.length}</span>`
+    + (staff() ? `<span class="pill amber">${drafts} Brouillon${drafts > 1 ? 's' : ''}</span>` : '');
+  renderFilters(drafts, rejected);
+
+  $('list').innerHTML = shown.length ? shown.map(card).join('') + `<div class="rule-star">${STAR}</div>` : empty(live.length);
+  syncView();
+}
+
+function renderStaffbar() {
+  const bar = $('staffbar');
+  bar.hidden = !isAdmin;
+  if (!isAdmin) { bar.innerHTML = ''; return; }
+  const seg = (v, label) => `<button type="button" data-as="${v}" aria-pressed="${asVisitor === (v === 'visitor')}">${label}</button>`;
+  const focus = bar.contains(document.activeElement) ? document.activeElement.dataset.as : '';
+  bar.innerHTML = `<span class="pill admin">Admin connecté</span>
+    <div class="preview" role="group" aria-label="Aperçu de la page">Aperçu : <span class="seg">${seg('admin', 'Admin')}${seg('visitor', 'Visiteur')}</span></div>
+    ${asVisitor ? '' : `<button type="button" class="bt gold" data-new>${I.plus}Nouvelle fiche</button>`}`;
+  if (focus) bar.querySelector(`[data-as="${focus}"]`).focus();
+}
+
+function renderFilters(drafts, rejected) {
+  const b = (key, cls, inner, label) => `<button type="button" class="${cls}" data-filter="${key}"${RANKS[key] ? ` data-r="${key}"` : ''} aria-pressed="${filter === key}"${label ? ` aria-label="${label}" title="${label}"` : ''}>${inner}</button>`;
+  const focus = document.activeElement?.dataset?.filter;
+  $('ranks').innerHTML = b('ALL', 'f-all', 'TOUS')
+    + KEYS.map((r) => b(r, 'hex', hexIn(r), `Rang ${r}, ${RANKS[r].toLowerCase()}`)).join('')
+    + (staff() ? b('DRAFT', 'f-draft', `Brouillons (${drafts})`) : '')
+    + (staff() && rejected ? b('REJECTED', 'f-draft', `Rejetées (${rejected})`) : '');
+  if (focus) $('ranks').querySelector(`[data-filter="${focus}"]`)?.focus();
+}
+
+function empty(total) {
+  const text = !total && filter === 'ALL' ? 'Le Bingo Book est vide pour le moment.'
+    : filter === 'DRAFT' && !$('searchQ').value ? 'Aucun brouillon en attente de validation.'
+      : 'Aucune fiche ne correspond à votre recherche.';
+  return `<div class="void">${STAR}<p>${text}</p>${total && text.startsWith('Aucune') ? '<button type="button" class="bt" data-reset>Réinitialiser les filtres</button>' : ''}</div>`;
+}
+
+// ── Affiche ────────────────────────────────────────────────
+const NINJAS = ['hood', 'hair', 'hat'];
+function portrait(f) {
+  const img = safeImg(f.photo);
+  // Sans photo : une silhouette, toujours la même pour une fiche donnée.
+  const n = [...f.id].reduce((a, c) => a + c.charCodeAt(0), 2) % NINJAS.length;
+  return `<span class="portrait"><img ${img ? `class="user" src="${esc(img)}"` : `src="assets/bingo/ninja-${NINJAS[n]}.svg"`} alt=""/>${f.status === 'renegat' ? SLASH : ''}</span>`;
+}
+function paper(f, tag = 'div', attrs = '') {
+  return `<${tag} class="fiche-paper" ${attrs}>
+    <span class="fiche-top"><span class="hex" data-r="${f.rank}">${hexIn(f.rank)}</span><span class="stamp st-${f.status}">${STATUS[f.status]}</span></span>
+    ${portrait(f)}
+    <span class="fiche-name">${esc(f.name)}</span>
+    <span class="fiche-prime">${ryo(f.bounty)}</span>
+  </${tag}>`;
+}
+const ribbon = (f) => (f.state === 'published' ? '' : `<span class="ribbon">${f.state === 'draft' ? 'Brouillon' : 'Rejetée'}</span>`);
+const stateBadge = (f) => (f.hiddenFields.length
+  ? `<span class="state hid" title="Informations visibles par le staff seulement">${I.eyeOff}${f.hiddenFields.length} caché${f.hiddenFields.length > 1 ? 's' : ''}</span>`
+  : f.state === 'published' ? `<span class="state ok">${I.ok}Publié</span>` : '<span class="state"></span>');
+
+function card(f) {
+  const id = esc(f.id);
+  const bar = !staff() ? '' : f.state === 'draft'
+    ? `<div class="fiche-bar center"><button type="button" class="bt mini green" data-act="approve" data-id="${id}">Valider</button><button type="button" class="bt mini red" data-act="reject" data-id="${id}">Rejeter</button></div>`
+    : `<div class="fiche-bar">${stateBadge(f)}<button type="button" class="bt mini" data-act="edit" data-id="${id}">Modifier</button><button type="button" class="icon-bt" data-act="delete" data-id="${id}" aria-label="Supprimer la fiche de ${esc(f.name)}">${I.trash}</button></div>`;
+  return `<article class="fiche${bar ? ' has-bar' : ''}${f.state === 'published' ? '' : ' draft'}" data-r="${f.rank}">${paper(f, 'a', `href="#fiche-${encodeURIComponent(f.id)}"`)}${ribbon(f)}${bar}</article>`;
+}
+
+// ── Consultation d'une fiche ───────────────────────────────
+function hashId() {
+  if (!location.hash.startsWith('#fiche-')) return '';
+  try { return decodeURIComponent(location.hash.slice(7)); } catch { return ''; }
+}
+const clearHash = () => history.replaceState(null, '', location.pathname + location.search);
+
+function syncView() {
+  if (!loaded) return;
+  const id = hashId();
+  const f = id && visible().find((x) => x.id === id);
+  if (!f) {
+    if (id) { clearHash(); toast("Cette fiche n'existe pas ou n'est plus publiée"); }
+    if (viewDialog.open) viewDialog.close();
     return;
   }
-  nav.style.display = 'flex';
-  book.classList.remove('empty-book');
-  const b = filtered[idx];
-  const ri = RI[b.rank] || { label: '?', color: '#666', pct: 0, desc: 'Rang inconnu' };
-  const si = SI[b.status] || SI.active;
-  $('pageCtr').textContent = `${idx + 1} / ${filtered.length}`;
-  $('prevBtn').disabled = idx === 0;
-  $('nextBtn').disabled = idx === filtered.length - 1;
-
-  const img = safeImg(b.photo);
-  const photoHTML = img ? `<img src="${esc(img)}" alt="" style="width:100%;height:100%;object-fit:cover;border:3px solid var(--dred)">` : `<div class="no-photo">💀</div>`;
-  const draft = !!b.draft;
-  const adminBtns = isAdmin ? `<div class="divider"></div><div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.2rem">
-      <button class="bb-btn" style="clip-path:none;font-size:.58rem;padding:.28rem .65rem" data-act="edit">✏ Modifier</button>
-      ${draft ? `<button class="bb-btn" style="clip-path:none;font-size:.58rem;padding:.28rem .65rem;border-color:#44ff44;color:#44ff44" data-act="publish">✔ Publier</button>` : ''}
-      <button class="bb-btn red" style="clip-path:none;font-size:.58rem;padding:.28rem .65rem" data-act="delete">✕ Supprimer</button>
-    </div>` : '';
-
-  book.innerHTML = `
-  <div class="page left">
-    ${draft ? `<div class="draft-stamp">BROUILLON</div>` : ''}
-    <div class="photo-side">
-      ${draft ? `<div class="draft-label">⬡ BROUILLON — Non publié</div>` : ''}
-      <div class="photo-frame">
-        ${RW(b, 'photo', photoHTML)}
-        <span class="pc tl"></span><span class="pc tr"></span><span class="pc bl"></span><span class="pc br"></span>
-        <div class="wanted-stamp">${draft ? 'BROUILLON' : 'RECHERCHÉ'}</div>
+  const scroll = viewDialog.open ? viewDialog.scrollTop : 0;
+  viewDialog.innerHTML = `
+    <div class="dlg-head"><h2>Fiche de prime</h2>
+      ${f.state === 'published' ? '<button type="button" class="bt mini opt" data-act="copy">Copier le lien</button>' : ''}
+      <button type="button" class="bt mini" data-close>Fermer</button></div>
+    <div class="view">
+      <div class="fiche${f.state === 'published' ? '' : ' draft'}" data-r="${f.rank}">${paper(f)}${ribbon(f)}</div>
+      <div>
+        <h3>${esc(f.name)}</h3>
+        <dl><dt>Rang</dt><dd>${f.rank}, ${RANKS[f.rank].toLowerCase()}</dd>
+          <dt>Statut</dt><dd>${STATUS[f.status][0]}${STATUS[f.status].slice(1).toLowerCase()}</dd>
+          <dt>Prime</dt><dd>${ryo(f.bounty)}</dd>
+          ${f.date ? `<dt>Fiché le</dt><dd>${esc(f.date)}</dd>` : ''}</dl>
+        <p class="txt">${esc(f.crimes || 'Aucune description.')}</p>
+        ${f.hiddenFields.length ? `<div class="secret"><h4>${I.eyeOff}Informations réservées au staff</h4>${f.hiddenFields.map((h) => `<p><strong>${esc(h.label)} :</strong> ${esc(h.value)}</p>`).join('')}</div>` : ''}
+        ${staff() ? `<div class="view-acts">
+          ${f.state === 'draft' ? '<button type="button" class="bt green" data-act="approve">Valider</button><button type="button" class="bt red" data-act="reject">Rejeter</button>' : ''}
+          <button type="button" class="bt" data-act="edit">Modifier</button>
+          <button type="button" class="bt" data-act="delete">Supprimer</button></div>` : ''}
       </div>
-      ${RW(b, 'rank', `<div class="rank-badge" data-r="${esc(b.rank)}">${esc(b.rank)}</div>`)}
-      <div class="rank-lbl">${b.hidden?.rank && !isAdmin ? '' : esc(ri.desc)}</div>
-    </div>
-    <span class="page-num l">— ${idx * 2 + 1} —</span>
-  </div>
-  <div class="page right">
-    <div class="info-side">
-      <div class="page-ttl">Fiche · ${draft ? 'Brouillon' : 'Classifié'}</div>
-      ${RW(b, 'name', `<div class="criminal-name">${esc(b.name)}</div>`)}
-      ${RW(b, 'tag', `<div class="criminal-tag">⬡ ${esc(b.tag || 'Fauteur de trouble')}</div>`)}
-      <div class="divider"></div>
-      <div class="fl">Dangerosité${b.hidden?.rank && !isAdmin ? '' : ` — Rang ${esc(b.rank)} : ${esc(ri.label)}`}</div>
-      ${RW(b, 'rank', `<div class="danger-track"><div class="danger-fill" style="width:${ri.pct}%;background:${ri.color}"></div></div>`)}
-      <div class="divider"></div>
-      <div style="display:grid;grid-template-columns:auto 1fr;gap:.15rem .5rem;margin-bottom:.3rem">
-        <span class="fl">Statut</span><span class="fv">${RW(b, 'status', `<span class="status-badge ${si.cls}">${si.txt}</span>`)}</span>
-        <span class="fl">Prime</span><span class="fv">${RW(b, 'bounty', esc(b.bounty || '???') + ' ryō')}</span>
-        <span class="fl">Date</span><span class="fv">${esc(b.date || '—')}</span>
-      </div>
-      <div class="divider"></div>
-      <div class="fl">Méfaits</div>
-      ${RW(b, 'crimes', `<div class="crimes-text">${esc(b.crimes || 'Aucun méfait déclaré.')}</div>`)}
-      ${b.notes || b.hidden?.notes ? `<div class="divider"></div><div class="fl">Notes du staff</div>${RW(b, 'notes', `<div class="crimes-text" style="border-left-color:#8b6914">${esc(b.notes)}</div>`)}` : ''}
-      ${adminBtns}
-    </div>
-    <span class="page-num r">— ${idx * 2 + 2} —</span>
-  </div>`;
+    </div>`;
+  if (!viewDialog.open) viewDialog.showModal();
+  viewDialog.scrollTop = scroll;
 }
+window.addEventListener('hashchange', syncView);
+viewDialog.addEventListener('close', () => { if (loaded && hashId()) clearHash(); });
 
-function renderStats() {
-  const pub = entries.filter((b) => !b.draft);
-  const drafts = entries.filter((b) => b.draft);
-  const rc = {};
-  pub.forEach((b) => { if (b.rank) rc[b.rank] = (rc[b.rank] || 0) + 1; });
-  let h = `<div class="stat"><div class="sdot" style="background:var(--gold)"></div>TOTAL : ${pub.length}</div>`;
-  RANKS.forEach((r) => { if (rc[r]) h += `<div class="stat"><div class="sdot" style="background:${RI[r].color}"></div>RANG ${r} : ${rc[r]}</div>`; });
-  if (isAdmin && drafts.length) h += `<div class="stat"><div class="sdot" style="background:var(--gold)"></div>BROUILLONS : ${drafts.length}</div>`;
-  $('statsBar').innerHTML = h;
-}
+// ── Actions ────────────────────────────────────────────────
+const failed = (err) => { console.error(err); toast(`Action refusée (${err.code || 'erreur'})`); };
 
-const navigate = (d) => { idx = Math.max(0, Math.min(filtered.length - 1, idx + d)); render(); };
-$('prevBtn').addEventListener('click', () => navigate(-1));
-$('nextBtn').addEventListener('click', () => navigate(1));
-document.addEventListener('keydown', (e) => {
-  if (document.querySelector('.overlay.open, .modal-bg.open')) return;
-  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
-  if (e.key === 'ArrowRight') navigate(1);
-  if (e.key === 'ArrowLeft') navigate(-1);
-});
-
-// Actions staff sur la fiche affichée
-$('book').addEventListener('click', async (e) => {
-  if (!isAdmin) return;
-  const b = filtered[idx];
-  if (!b) return;
-  const redact = e.target.closest('[data-redact]');
-  const act = e.target.closest('[data-act]')?.dataset.act;
+async function act(name, id) {
+  if (name === 'copy') {
+    try { await navigator.clipboard.writeText(location.href); toast('Lien copié'); } catch { toast("Copie impossible, prends l'adresse de la page"); }
+    return;
+  }
+  const f = entries.find((x) => x.id === id);
+  if (!staff() || !f) return;
   try {
-    if (redact) {
-      const f = redact.dataset.redact;
-      await persist({ ...b, hidden: { ...(b.hidden || {}), [f]: !b.hidden?.[f] } });
-    } else if (act === 'edit') openForm(b);
-    else if (act === 'publish') { await persist({ ...b, draft: false }); toast('✔ Fiche publiée'); }
-    else if (act === 'delete' && confirm(`Supprimer la fiche de ${b.name || 'ce membre'} ?`)) { await remove(b.id); toast('Fiche supprimée'); }
-  } catch (err) { console.error(err); toast('⚠ Action refusée (' + (err.code || 'erreur') + ')'); }
+    if (name === 'edit') openForm(f);
+    else if (name === 'approve') { await store.save({ ...f, state: 'published' }); toast('Fiche publiée'); }
+    else if (name === 'reject') {
+      if (await ask(`Rejeter le brouillon de « ${f.name} » ? Il sera rangé dans « Rejetées ».`, 'Rejeter')) { await store.save({ ...f, state: 'rejected' }); toast('Brouillon rejeté'); }
+    } else if (name === 'delete') {
+      if (await ask(`Supprimer définitivement la fiche de « ${f.name} » ? Cette action est irréversible.`, 'Supprimer définitivement')) {
+        viewDialog.close();
+        await store.remove(f.id);
+        toast('Fiche supprimée');
+      }
+    }
+  } catch (err) { failed(err); }
+}
+
+function ask(text, yes) {
+  askDialog.innerHTML = `<form method="dialog" class="ask"><p>${esc(text)}</p><div><button class="bt" value="no">Annuler</button><button class="bt red" value="yes">${esc(yes)}</button></div></form>`;
+  askDialog.returnValue = '';
+  askDialog.showModal();
+  return new Promise((done) => { askDialog.addEventListener('close', () => done(askDialog.returnValue === 'yes'), { once: true }); });
+}
+
+$('bingo').addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (e.target === viewDialog) { viewDialog.close(); return; }
+  if (!t) return;
+  const d = t.dataset;
+  if (d.act) act(d.act, d.id || hashId());
+  else if (d.filter) { filter = d.filter === filter ? 'ALL' : d.filter; render(); }
+  else if (d.as) { asVisitor = d.as === 'visitor'; filter = 'ALL'; render(); }
+  else if ('new' in d) openForm();
+  else if ('reset' in d) { filter = 'ALL'; $('searchQ').value = ''; render(); }
+  else if ('close' in d) t.closest('dialog').close();
 });
+$('searchQ').addEventListener('input', render);
 
 // ── Formulaire ─────────────────────────────────────────────
-let selectedRank = 'S', photoB64 = null, formHidden = {}, formDraft = false;
+let editing = null, photo = '', previewId = '';
 
-function setHideBtn(btn, on) { btn.classList.toggle('active', on); btn.textContent = on ? '🔒 Caché' : '▬ Visible'; }
-function setDraftBtn(on) { const d = $('draftToggleBtn'); d.classList.toggle('active', on); d.textContent = on ? 'OUI' : 'NON'; }
-function pickRank(r) { selectedRank = r; document.querySelectorAll('.rp').forEach((x) => x.classList.toggle('on', x.dataset.r === r)); }
+const hiddenRow = (h = {}) => `<div class="hf"><input name="hLabel" maxlength="60" placeholder="Titre" aria-label="Titre du champ caché" value="${esc(h.label)}"/><input name="hValue" maxlength="500" placeholder="Information" aria-label="Contenu du champ caché" value="${esc(h.value)}"/><button type="button" class="icon-bt" data-unhide aria-label="Retirer ce champ">${I.trash}</button></div>`;
 
-function openForm(b = null) {
-  $('formTitle').textContent = b ? '✏ Modifier la fiche' : '📋 Nouvelle fiche';
-  $('fEditId').value = b?.id || '';
-  $('fName').value = b?.name || '';
-  $('fTag').value = b?.tag || '';
-  $('fCrimes').value = b?.crimes || '';
-  $('fNotes').value = b?.notes || '';
-  $('fBounty').value = b?.bounty || '';
-  $('fStatus').value = b?.status || 'active';
-  $('fPhoto').value = '';
-  photoB64 = safeImg(b?.photo) || null;
-  $('photoPreview').src = photoB64 || '';
-  $('photoPreview').style.display = photoB64 ? 'block' : 'none';
-  pickRank(b?.rank || 'S');
-  formHidden = { ...(b?.hidden || {}) };
-  document.querySelectorAll('[data-hide]').forEach((btn) => setHideBtn(btn, !!formHidden[btn.dataset.hide]));
-  formDraft = !!b?.draft;
-  setDraftBtn(formDraft);
-  $('formOverlay').classList.add('open');
+function openForm(f = null) {
+  if (!staff()) return;
+  editing = f;
+  photo = f?.photo || '';
+  previewId = f?.id || Date.now().toString();
+  formDialog.innerHTML = `
+  <div class="dlg-head"><h2 id="formTitle">${f ? 'Modifier la fiche' : 'Nouvelle fiche'}</h2><button type="button" class="bt mini" data-close>Fermer</button></div>
+  <form class="form" novalidate>
+    <div>
+      <label class="fld"><span>Pseudo</span><input name="name" maxlength="32" autocomplete="off" value="${esc(f?.name)}"/></label>
+      <fieldset class="fld"><legend>Rang</legend><div class="pick">${KEYS.map((r) => `<label class="hex" data-r="${r}" title="${RANKS[r]}"><input type="radio" name="rank" value="${r}" aria-label="Rang ${r}, ${RANKS[r].toLowerCase()}"${r === (f?.rank || 'D') ? ' checked' : ''}/>${hexIn(r)}</label>`).join('')}</div></fieldset>
+      <div class="two">
+        <label class="fld"><span>Statut</span><select name="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === (f?.status || 'active') ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label class="fld"><span>Prime (en ryō)</span><input name="bounty" inputmode="numeric" autocomplete="off" maxlength="14" value="${f ? num(f.bounty) : ''}" placeholder="50 000"/></label>
+      </div>
+      <div class="fld"><label class="fld" style="margin:0"><span>Portrait</span><input name="url" type="url" placeholder="Lien https://… (facultatif)" value="${photo.startsWith('https:') ? esc(photo) : ''}"/></label>
+        <div class="photo-row"><input type="file" id="fFile" accept="image/*"/><label class="bt mini" for="fFile">Choisir une image sur mon appareil</label><button type="button" class="bt mini" data-nophoto>Retirer le portrait</button></div></div>
+      <label class="fld"><span>Description publique</span><textarea name="crimes" maxlength="1500">${esc(f?.crimes)}</textarea></label>
+      <div class="secret"><h4>${I.eyeOff}Informations cachées (Staff uniquement)</h4><div id="hfs">${(f?.hiddenFields || []).map(hiddenRow).join('')}</div>
+        <button type="button" class="bt mini" data-hide>${I.plus}Ajouter un champ caché</button></div>
+    </div>
+    <div class="form-side" id="preview" aria-hidden="true"></div>
+    <div class="form-acts">${f
+    ? '<button class="bt gold" data-state="">Enregistrer les modifications</button>'
+    : '<button class="bt" data-state="draft">Enregistrer en brouillon</button><button class="bt gold" data-state="published">Publier maintenant</button>'}</div>
+  </form>`;
+  preview();
+  formDialog.showModal();
+  formDialog.scrollTop = 0;
+  formDialog.querySelector('[name=name]').focus();
 }
-const closeForm = () => $('formOverlay').classList.remove('open');
 
-document.querySelectorAll('.rp').forEach((el) => el.addEventListener('click', () => pickRank(el.dataset.r)));
-document.querySelectorAll('[data-hide]').forEach((btn) => btn.addEventListener('click', () => {
-  const f = btn.dataset.hide; formHidden[f] = !formHidden[f]; setHideBtn(btn, formHidden[f]);
-}));
-$('draftToggleBtn').addEventListener('click', () => { formDraft = !formDraft; setDraftBtn(formDraft); });
-$('formOverlay').addEventListener('click', (e) => { if (e.target === $('formOverlay') || e.target.closest('[data-close]')) closeForm(); });
-$('addBtn').addEventListener('click', () => openForm());
-
-$('fPhoto').addEventListener('change', (ev) => {
-  const f = ev.target.files[0];
-  if (!f) return;
-  const r = new FileReader();
-  r.onload = (e) => {
-    const img = new Image();
-    img.onload = () => {
-      const MAX = 250;
-      let w = img.width, h = img.height;
-      if (w > h) { if (w > MAX) { h = Math.round(h * MAX / w); w = MAX; } }
-      else if (h > MAX) { w = Math.round(w * MAX / h); h = MAX; }
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      c.getContext('2d').drawImage(img, 0, 0, w, h);
-      photoB64 = c.toDataURL('image/jpeg', 0.6);
-      $('photoPreview').src = photoB64;
-      $('photoPreview').style.display = 'block';
-    };
-    img.src = e.target.result;
+function readForm(state) {
+  const form = formDialog.querySelector('form'), v = form.elements;
+  return {
+    id: editing?.id || previewId,
+    name: v.name.value.trim(), rank: v.rank.value, status: v.status.value,
+    bounty: Number(v.bounty.value.replace(/\D/g, '').slice(0, 9)) || 0,
+    crimes: v.crimes.value.trim(), photo: safeImg(photo),
+    date: editing?.date || new Date().toLocaleDateString('fr-FR'),
+    hiddenFields: [...form.querySelectorAll('.hf')].map((r) => ({ label: r.children[0].value.trim() || 'Note', value: r.children[1].value.trim() })).filter((h) => h.value),
+    state,
   };
-  r.readAsDataURL(f);
+}
+function preview() {
+  const f = readForm('published');
+  $('preview').innerHTML = `<div class="fiche" data-r="${f.rank}">${paper({ ...f, name: f.name || 'Pseudo' })}</div>`;
+  formDialog.querySelector('[data-nophoto]').hidden = !photo;
+  formDialog.querySelector('[data-hide]').hidden = formDialog.querySelectorAll('.hf').length >= 15;
+}
+
+formDialog.addEventListener('input', (e) => {
+  if (e.target.name === 'url') photo = safeUrl(e.target.value);
+  if (e.target.type !== 'file') preview();
+});
+formDialog.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if ('hide' in t.dataset) { $('hfs').insertAdjacentHTML('beforeend', hiddenRow()); $('hfs').lastElementChild.children[0].focus(); preview(); }
+  if ('unhide' in t.dataset) { t.closest('.hf').remove(); preview(); }
+  if ('nophoto' in t.dataset) { photo = ''; formDialog.querySelector('[name=url]').value = ''; preview(); }
 });
 
-$('saveBtn').addEventListener('click', async () => {
-  const name = $('fName').value.trim();
-  if (!name) { toast('⚠ Pseudo requis'); return; }
-  const editId = $('fEditId').value;
-  const existing = entries.find((x) => x.id === editId);
-  const b = {
-    id: editId || Date.now().toString(),
-    name, tag: $('fTag').value.trim(), crimes: $('fCrimes').value.trim(), notes: $('fNotes').value.trim(),
-    bounty: $('fBounty').value.trim(), status: $('fStatus').value, rank: selectedRank,
-    photo: photoB64 || null, date: existing?.date || new Date().toLocaleDateString('fr-FR'),
-    hidden: { ...formHidden }, draft: formDraft,
-  };
+formDialog.addEventListener('change', async (e) => {
+  const file = e.target.type === 'file' && e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
   try {
-    await persist(b);
-    toast(editId ? '✔ Fiche mise à jour' : (formDraft ? '📝 Brouillon enregistré' : '✔ Fiche ajoutée'));
-    closeForm();
-  } catch (err) { console.error(err); toast('⚠ Enregistrement refusé (' + (err.code || 'erreur') + ')'); }
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    // Réduite avant l'envoi : la photo est enregistrée dans la fiche elle-même.
+    const k = Math.min(1, 480 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#e4d7bd';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    photo = c.toDataURL('image/jpeg', 0.72);
+    formDialog.querySelector('[name=url]').value = '';
+    preview();
+  } catch { toast('Image illisible. Essaie un fichier JPG ou PNG.'); }
+  finally { URL.revokeObjectURL(url); e.target.value = ''; }
 });
+
+formDialog.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = readForm(e.submitter?.dataset.state || editing?.state || 'draft');
+  const url = formDialog.querySelector('[name=url]');
+  const stop = (msg, el) => { toast(msg); el.focus(); };
+  const nameEl = formDialog.querySelector('[name=name]');
+  if (f.name.length < 2) return stop('Le pseudo doit faire au moins 2 caractères', nameEl);
+  if (entries.some((x) => x.id !== f.id && x.name.toLowerCase() === f.name.toLowerCase())) return stop('Une fiche existe déjà pour ce pseudo', nameEl);
+  if (url.value.trim() && !safeUrl(url.value)) return stop('Le lien du portrait doit commencer par https://', url);
+  if (editing) {
+    const now = entries.find((x) => x.id === editing.id);
+    if (!now) return toast("Cette fiche vient d'être supprimée");
+    if (now.rev !== editing.rev || now.state !== editing.state) return toast("Quelqu'un vient de modifier cette fiche. Ferme et rouvre-la avant d'enregistrer.");
+  }
+  const btns = formDialog.querySelectorAll('.form-acts button');
+  btns.forEach((b) => { b.disabled = true; });
+  try {
+    await store.save(f);
+    formDialog.close();
+    toast(editing ? 'Fiche mise à jour' : f.state === 'draft' ? 'Brouillon enregistré' : 'Fiche publiée');
+  } catch (err) { failed(err); } finally { btns.forEach((b) => { b.disabled = false; }); }
+});
+
+// ── Démarrage ──────────────────────────────────────────────
+// ?demo=admin ou ?demo=visiteur : fiches d'exemple, jamais sur le vrai site.
+const demo = new URLSearchParams(location.search).get('demo');
+if (demo && /^(deploy-preview-\d+--|localhost$)/.test(location.hostname)) {
+  store = (await import('./bingo-demo.js')).demoStore;
+  start(demo === 'admin');
+} else {
+  onSession((s) => start(s.admin));
+}

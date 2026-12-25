@@ -20,6 +20,12 @@ h1,h2,h3{font-family:var(--head);line-height:1.15}
 @keyframes fall{to{transform:translate3d(30px,105vh,0)}}
 @media (prefers-reduced-motion:reduce){.snow{display:none}}
 
+/* Étoiles (pages Univers et Bingo Book) */
+.stars{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.stars i{position:absolute;border-radius:50%;background:#d6e6fb;animation:twinkle ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.25}50%{opacity:.85}}
+@media (prefers-reduced-motion:reduce){.stars i{animation:none;opacity:.5}}
+
 /* En-tête */
 .site-header{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:1rem;padding:.7rem 1.25rem;background:rgba(7,11,22,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:.6rem;text-decoration:none;color:var(--text);font-family:var(--head);font-weight:700;font-size:1.2rem;letter-spacing:.02em}
@@ -84,6 +90,18 @@ a.card:hover{border-color:var(--ice);transform:translateY(-2px)}
 .card .ico{font-size:1.6rem}
 .tag{display:inline-block;font:600 .7rem var(--body);letter-spacing:.06em;text-transform:uppercase;padding:.2rem .55rem;border-radius:999px;background:var(--bg2);border:1px solid var(--line);color:var(--ice)}
 
+.ico-line{display:block;width:44px;height:44px;color:#7cc4fa}
+.page-head h1 .ico-line{display:inline-block;vertical-align:-.12em;margin-right:.2em;width:1.05em;height:1.05em}
+/* Page Univers */
+body[data-page="univers"] main{max-width:1240px;padding-top:4.5rem}
+.univers-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.2rem}
+.univers-grid .card{padding:1.5rem;background:#10192b;border-radius:16px;min-height:270px}
+.univers-grid .card:hover{border-color:#3b506e}
+.univers-grid .card h3{font-size:1.3rem;margin:1.3rem 0 .4rem}
+.univers-grid .card p{font-size:1rem;line-height:1.65}
+@media (max-width:1000px){.univers-grid{grid-template-columns:1fr 1fr}.univers-grid .card{min-height:0}}
+@media (max-width:560px){.univers-grid{grid-template-columns:1fr}body[data-page="univers"] main{padding-top:2.5rem}}
+
 /* Jeux */
 .game{display:grid;grid-template-columns:auto 1fr;gap:1.2rem;align-items:start}
 .game .ico{font-size:2.4rem;width:64px;height:64px;display:flex;align-items:center;justify-content:center;background:var(--bg2);border-radius:14px;border:1px solid var(--line)}
@@ -127,3 +145,6 @@ body:not(.is-admin) .admin-only{display:none!important}
 
 .toast{position:fixed;bottom:1.5rem;right:1.5rem;z-index:200;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--ice);color:var(--text);padding:.7rem 1.1rem;border-radius:10px;font-size:.9rem;transform:translateY(200%);transition:transform .3s}
 .toast.show{transform:none}
+@media (max-width:560px){.toast{left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom))}}
+/* La page ne défile pas derrière une fenêtre ouverte */
+html:has(dialog[open]){overflow:hidden}

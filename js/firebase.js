@@ -14,11 +14,14 @@ export const auth = getAuth(app);
 let state = { user: null, admin: false, ready: false };
 const listeners = new Set();
 
+/** Vrai si ce compte est dans `admins`. Lève une erreur si Firebase ne répond pas. */
+export const isStaff = async (user) => (await getDoc(doc(db, 'admins', user.uid))).exists();
+
 onAuthStateChanged(auth, async (user) => {
   let admin = false;
   if (user) {
-    try { admin = (await getDoc(doc(db, 'admins', user.uid))).exists(); }
-    catch (e) { admin = false; }
+    try { admin = await isStaff(user); }
+    catch (e) { console.error(e); }
   }
   state = { user, admin, ready: true };
   listeners.forEach((cb) => cb(state));
