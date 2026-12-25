@@ -19,12 +19,13 @@ export function safeUrl(u) {
 
 export function toast(msg) {
   let n = document.getElementById('toast');
-  if (!n) { n = document.createElement('div'); n.id = 'toast'; n.className = 'toast'; }
+  if (!n) { n = document.createElement('div'); n.id = 'toast'; n.className = 'toast'; n.setAttribute('role', 'status'); }
   // Une fenêtre <dialog> ouverte passe devant toute la page : le message doit être dedans.
   const host = [...document.querySelectorAll('dialog[open]')].pop() || document.body;
   if (n.parentNode !== host) host.appendChild(n);
   n.textContent = msg;
   n.classList.add('show');
   clearTimeout(n._t);
-  n._t = setTimeout(() => n.classList.remove('show'), 3500);
+  // Un message long reste affiché plus longtemps.
+  n._t = setTimeout(() => n.classList.remove('show'), Math.max(3500, msg.length * 70));
 }

@@ -145,3 +145,6 @@ body:not(.is-admin) .admin-only{display:none!important}
 
 .toast{position:fixed;bottom:1.5rem;right:1.5rem;z-index:200;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--ice);color:var(--text);padding:.7rem 1.1rem;border-radius:10px;font-size:.9rem;transform:translateY(200%);transition:transform .3s}
 .toast.show{transform:none}
+@media (max-width:560px){.toast{left:1rem;right:1rem;bottom:calc(1rem + env(safe-area-inset-bottom))}}
+/* La page ne défile pas derrière une fenêtre ouverte */
+html:has(dialog[open]){overflow:hidden}
